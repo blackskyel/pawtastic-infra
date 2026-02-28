@@ -1,0 +1,67 @@
+- name: install build node
+  remote_user: ubuntu
+  become: yes
+  hosts: all
+  tasks:
+  - name: Make sure we have a 'sudo' group
+    group:
+      name: sudo
+      state: present
+  - name: Allow 'sudo' group to have sudo
+    lineinfile:
+      dest: /etc/sudoers
+      state: present
+      regexp: '^%sudo'
+      line: '%sudo ALL=(ALL) ALL'
+      validate: 'visudo -cf %s'
+  - name: Update apt cache
+    apt:
+      update_cache: yes
+      cache_valid_time: 3600
+    retries: 3
+    delay: 10
+  - name: Install packages
+    apt:
+      name: "{{ item }}"
+      state: present
+      force_apt_get: yes
+    with_items:
+    - unzip
+    - htop
+    - tmux
+    - screen
+    - mysql-client
+    - redis-tools
+    - fail2ban
+    - curl
+    - python3
+    - python3-pip
+    - python3-dev
+    - build-essential
+    retries: 3
+    delay: 5
+  - name: Install bcrypt Python module
+    pip:
+      name: bcrypt
+      executable: pip3
+  - name: Copy databases folder
+    copy:
+      src: "{{ playbook_dir }}/databases"
+      dest: /home/ubuntu/
+      owner: ubuntu
+      group: ubuntu
+      mode: '0644'
+      directory_mode: '0755'
+  - name: Find script files in databases folder
+    find:
+      paths: /home/ubuntu/databases
+      patterns:
+        - "*.py"
+        - "*.sh"
+      recurse: yes
+    register: script_files
+  - name: Set executable permissions for scripts
+    file:
+      path: "{{ item.path }}"
+      mode: '0755'
+    loop: "{{ script_files.files }}"
